@@ -72,12 +72,16 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+# 멤버 + 단체사진 매핑 추가
 MEMBER_MAP = {
     "woni": "원이",
     "liv": "리브",
     "minami": "미나미",
     "may": "메이",
     "zena": "제나",
+    "group": "단체 (RESCENE)",
+    "rescene": "단체 (RESCENE)",
+    "all": "단체 (RESCENE)",
 }
 
 RARITY_WEIGHTS = {"SSR": 8, "SR": 22, "R": 70}
@@ -92,9 +96,15 @@ def load_photocards():
             parts = filename.rsplit(".", 1)[0].split("_")
             member_key = parts[0].lower()
             member_name = MEMBER_MAP.get(member_key, member_key)
-            album_name = parts[1].upper() if len(parts) > 1 else "SPECIAL"
+            album_name = parts[1].upper() if len(parts) > 2 else "SPECIAL"
             num = parts[-1] if parts[-1].isdigit() else "0"
-            rarity = "SSR" if num.endswith("1") else ("SR" if num.endswith(("2", "3")) else "R")
+
+            # 단체사진은 모두 SSR 등급으로 설정
+            if member_key in ("group", "rescene", "all"):
+                rarity = "SSR"
+            else:
+                rarity = "SSR" if num.endswith("1") else ("SR" if num.endswith(("2", "3")) else "R")
+
             cards.append({
                 "id": filename,
                 "member": member_name,
@@ -116,7 +126,6 @@ if "reveal_idx" not in st.session_state:
 def open_new_pack():
     weights = [RARITY_WEIGHTS[c["rarity"]] for c in PHOTOCARDS]
     drawn = random.choices(PHOTOCARDS, weights=weights, k=5)
-    # 포켓몬 카드팩처럼 낮은 등급부터 나오고, 가장 높은 등급이 마지막 5번째 장에 오도록 정렬
     drawn.sort(key=lambda c: RARITY_ORDER[c["rarity"]])
     st.session_state.pack_cards = drawn
     st.session_state.reveal_idx = 0
@@ -127,14 +136,13 @@ st.title("✨ RESCENE 포토카드 팩 개봉")
 if not PHOTOCARDS:
     st.info("아직 images 폴더에 사진이 없습니다. 공동 개발자가 사진을 올리면 바로 팩을 뜯을 수 있어요!")
 else:
-    # 1단계: 아직 팩을 뜯기 전 (밀봉 상태)
     if not st.session_state.pack_cards:
         st.markdown("""
         <div class="booster-pack">
             <div class="tear-line">✂ - - - - - TEAR HERE - - - - - ✂</div>
             <div style="font-size: 13px; opacity: 0.85;">OFFICIAL PHOTOCARD PACK</div>
             <h2 style="margin: 8px 0; letter-spacing: 2px;">RESCENE</h2>
-            <p style="font-size: 14px; color: #ffeaa7;">1팩 5장 구성 · SSR 홀로그램 봉입</p>
+            <p style="font-size: 14px; color: #ffeaa7;">1팩 5장 구성 · 단체 SSR 홀로그램 봉입</p>
         </div>
         """, unsafe_allow_html=True)
 
@@ -142,7 +150,6 @@ else:
             open_new_pack()
             st.rerun()
 
-    # 2단계: 한 장씩 넘기며 확인 중
     elif st.session_state.reveal_idx < len(st.session_state.pack_cards):
         idx = st.session_state.reveal_idx
         total = len(st.session_state.pack_cards)
@@ -174,7 +181,6 @@ else:
                 st.session_state.reveal_idx = total
                 st.rerun()
 
-    # 3단계: 5장 모두 개봉 완료 후 결과 요약
     else:
         st.subheader("🎉 이번 팩 개봉 결과 (5장)")
         cols = st.columns(5)
