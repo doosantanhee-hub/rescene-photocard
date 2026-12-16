@@ -2,7 +2,75 @@ import os
 import random
 import streamlit as st
 
-st.set_page_config(page_title="리센느 포토카드깡", page_icon="✨", layout="centered")
+st.set_page_config(page_title="리센느 포토카드 팩 개봉", page_icon="✨", layout="centered")
+
+# 포켓몬 카드팩 & 홀로그램 연출용 CSS
+st.markdown("""
+<style>
+@keyframes holoGlow {
+    0% { box-shadow: 0 0 15px #ff0080, 0 0 30px #ff8c00; border-color: #ffd700; }
+    50% { box-shadow: 0 0 25px #00f2fe, 0 0 40px #4facfe; border-color: #00f2fe; }
+    100% { box-shadow: 0 0 15px #ff0080, 0 0 30px #ff8c00; border-color: #ffd700; }
+}
+.booster-pack {
+    background: linear-gradient(135deg, #1a1a2e 0%, #3a1c71 45%, #d76d77 80%, #ffaf7b 100%);
+    border: 3px solid #ffd700;
+    border-radius: 18px;
+    padding: 36px 20px;
+    text-align: center;
+    color: white;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+    margin: 10px auto 20px auto;
+    max-width: 340px;
+}
+.tear-line {
+    border-top: 2px dashed rgba(255, 255, 255, 0.7);
+    margin: -16px -20px 24px -20px;
+    padding-top: 6px;
+    font-size: 12px;
+    letter-spacing: 3px;
+    color: #ffeaa7;
+}
+.poke-card {
+    background: linear-gradient(145deg, #2b2d42, #1d1e2c);
+    border-radius: 16px;
+    padding: 14px;
+    color: white;
+    max-width: 340px;
+    margin: 0 auto 16px auto;
+    border: 5px solid #a0a0a0;
+}
+.rarity-R {
+    border-color: #b0bec5;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+}
+.rarity-SR {
+    border-color: #ba68c8;
+    box-shadow: 0 0 20px rgba(186, 104, 200, 0.75);
+}
+.rarity-SSR {
+    border: 5px solid #ffd700;
+    animation: holoGlow 2.5s infinite alternate;
+}
+.card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: bold;
+    margin-bottom: 10px;
+    font-size: 16px;
+}
+.badge {
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 800;
+}
+.badge-R { background: #607d8b; color: white; }
+.badge-SR { background: #9c27b0; color: white; }
+.badge-SSR { background: linear-gradient(90deg, #f7971e, #ffd200); color: #111; }
+</style>
+""", unsafe_allow_html=True)
 
 MEMBER_MAP = {
     "woni": "원이",
@@ -12,7 +80,8 @@ MEMBER_MAP = {
     "zena": "제나",
 }
 
-RARITY_WEIGHTS = {"SSR": 5, "SR": 20, "R": 75}
+RARITY_WEIGHTS = {"SSR": 8, "SR": 22, "R": 70}
+RARITY_ORDER = {"R": 1, "SR": 2, "SSR": 3}
 
 def load_photocards():
     cards = []
@@ -39,42 +108,85 @@ PHOTOCARDS = load_photocards()
 
 if "collection" not in st.session_state:
     st.session_state.collection = []
+if "pack_cards" not in st.session_state:
+    st.session_state.pack_cards = []
+if "reveal_idx" not in st.session_state:
+    st.session_state.reveal_idx = 0
 
-def draw_cards(count):
+def open_new_pack():
     weights = [RARITY_WEIGHTS[c["rarity"]] for c in PHOTOCARDS]
-    return random.choices(PHOTOCARDS, weights=weights, k=count)
+    drawn = random.choices(PHOTOCARDS, weights=weights, k=5)
+    # 포켓몬 카드팩처럼 낮은 등급부터 나오고, 가장 높은 등급이 마지막 5번째 장에 오도록 정렬
+    drawn.sort(key=lambda c: RARITY_ORDER[c["rarity"]])
+    st.session_state.pack_cards = drawn
+    st.session_state.reveal_idx = 0
+    st.session_state.collection.extend(drawn)
 
-st.title("✨ 리센느(RESCENE) 포토카드깡")
+st.title("✨ RESCENE 포토카드 팩 개봉")
 
 if not PHOTOCARDS:
-    st.info("아직 images 폴더에 사진이 없습니다. 공동 개발자가 사진을 올리면 바로 뽑을 수 있어요!")
+    st.info("아직 images 폴더에 사진이 없습니다. 공동 개발자가 사진을 올리면 바로 팩을 뜯을 수 있어요!")
 else:
-    st.caption(f"현재 총 {len(PHOTOCARDS)}종의 포토카드가 등록되어 있습니다.")
-    col1, col2 = st.columns(2)
-    with col1:
-        btn1 = st.button("🎴 1장 뽑기", use_container_width=True)
-    with col2:
-        btn3 = st.button("🎉 3연속 뽑기", use_container_width=True)
+    # 1단계: 아직 팩을 뜯기 전 (밀봉 상태)
+    if not st.session_state.pack_cards:
+        st.markdown("""
+        <div class="booster-pack">
+            <div class="tear-line">✂ - - - - - TEAR HERE - - - - - ✂</div>
+            <div style="font-size: 13px; opacity: 0.85;">OFFICIAL PHOTOCARD PACK</div>
+            <h2 style="margin: 8px 0; letter-spacing: 2px;">RESCENE</h2>
+            <p style="font-size: 14px; color: #ffeaa7;">1팩 5장 구성 · SSR 홀로그램 봉입</p>
+        </div>
+        """, unsafe_allow_html=True)
 
-    if btn1:
-        card = draw_cards(1)[0]
-        st.session_state.collection.append(card)
-        if card["rarity"] == "SSR":
+        if st.button("✂️ 팩 뜯기 (5장 개봉)", type="primary", use_container_width=True):
+            open_new_pack()
+            st.rerun()
+
+    # 2단계: 한 장씩 넘기며 확인 중
+    elif st.session_state.reveal_idx < len(st.session_state.pack_cards):
+        idx = st.session_state.reveal_idx
+        total = len(st.session_state.pack_cards)
+        card = st.session_state.pack_cards[idx]
+
+        st.progress((idx + 1) / total, text=f"카드 확인 중: {idx + 1} / {total}번째 장")
+
+        if idx == total - 1 and card["rarity"] == "SSR":
             st.balloons()
-        st.subheader(f"[{card['rarity']}] {card['member']} - {card['album']}")
+
+        st.markdown(f"""
+        <div class="poke-card rarity-{card['rarity']}">
+            <div class="card-header">
+                <span><span class="badge badge-{card['rarity']}">{card['rarity']}</span> {card['member']}</span>
+                <span style="font-size: 12px; color: #ffd700;">{card['album']}</span>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
         st.image(card["image"], use_container_width=True)
 
-    if btn3:
-        cards = draw_cards(3)
-        st.session_state.collection.extend(cards)
-        if any(c["rarity"] == "SSR" for c in cards):
-            st.balloons()
-        cols = st.columns(3)
-        for i, card in enumerate(cards):
+        col1, col2 = st.columns([3, 1])
+        with col1:
+            btn_label = "👉 다음 카드 넘기기" if idx < total - 2 else ("🔥 마지막 5번째 카드 확인!" if idx == total - 2 else "📋 이번 팩 결과 한눈에 보기")
+            if st.button(btn_label, type="primary", use_container_width=True):
+                st.session_state.reveal_idx += 1
+                st.rerun()
+        with col2:
+            if st.button("전체 스킵", use_container_width=True):
+                st.session_state.reveal_idx = total
+                st.rerun()
+
+    # 3단계: 5장 모두 개봉 완료 후 결과 요약
+    else:
+        st.subheader("🎉 이번 팩 개봉 결과 (5장)")
+        cols = st.columns(5)
+        for i, card in enumerate(st.session_state.pack_cards):
             with cols[i]:
                 st.markdown(f"**[{card['rarity']}] {card['member']}**")
-                st.caption(card["album"])
                 st.image(card["image"], use_container_width=True)
+                st.caption(card["album"])
+
+        if st.button("🎁 새로운 팩 뜯기", type="primary", use_container_width=True):
+            open_new_pack()
+            st.rerun()
 
     st.divider()
     owned = {c["id"] for c in st.session_state.collection}
